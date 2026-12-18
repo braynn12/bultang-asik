@@ -422,8 +422,17 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "683603449833",
   appId: "1:683603449833:web:97d33a0551a91e8d1f1d78"
 };
-const APP_URL="https://braynn12.github.io/bultang-asik/";
-const KEY="bultang-v2", THEME_KEY="bultang-theme-v2", TIP_KEY="bultang-ios-tip";
+// Versi demo (?demo): data contoh dengan nama karangan, tidak pernah tersambung ke data grup.
+// Simpanannya dipisah dan hilang saat tab ditutup, jadi tidak bercampur dengan data grup di HP ini.
+const DEMO=new URLSearchParams(location.search).has("demo");
+const APP_URL="https://braynn12.github.io/bultang-asik/"+(DEMO?"?demo":"");
+const store=()=>DEMO?sessionStorage:localStorage;
+if(DEMO){
+  document.getElementById("splashMsg").textContent="Menyiapkan versi demo…";
+  // tanpa manifest, karena aplikasi yang terpasang selalu membuka versi grup
+  const mf=document.querySelector('link[rel="manifest"]');if(mf)mf.remove();
+}
+const KEY=DEMO?"bultang-demo":"bultang-v2", THEME_KEY="bultang-theme-v2", TIP_KEY="bultang-ios-tip";
 const IS_IOS=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
 const STANDALONE=navigator.standalone===true||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches);
 const CAN_SHARE=typeof navigator.share==="function";
@@ -484,7 +493,7 @@ function normalize(x){
   return x;
 }
 let S=null;
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+try{S=JSON.parse(store().getItem(KEY))}catch(e){}
 S=S&&S.players?normalize(S):null;
 
 /* ---------- waktu ---------- */
@@ -620,7 +629,7 @@ function addOneGame(){
 let docRef=null,lastSent=null,writeTimer=null,writing=false;
 function setSync(kind,text){const el=document.getElementById("sync");el.className="sync"+(kind==="live"?" live":kind==="err"?" err":"");el.textContent=text||({live:"Live bareng grup",local:"Hanya di HP ini"}[kind]||"")}
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  try{store().setItem(KEY,JSON.stringify(S))}catch(e){}
   if(docRef&&!S.example){clearTimeout(writeTimer);writeTimer=setTimeout(push,400)}
 }
 async function push(){
@@ -632,6 +641,7 @@ async function push(){
   finally{writing=false}
 }
 function startSync(){
+  if(DEMO){setSync("local","Versi demo");afterFirstSync();return}
   if(!window.firebase||typeof FIREBASE_CONFIG==="undefined"||!FIREBASE_CONFIG.projectId||FIREBASE_CONFIG.projectId.startsWith("ISI_")){setSync("local");afterFirstSync();return}
   try{firebase.initializeApp(FIREBASE_CONFIG);docRef=firebase.firestore().collection("bultang").doc("v2")}catch(e){setSync("err","Config Firebase salah");afterFirstSync();return}
   docRef.onSnapshot(snap=>{
@@ -1617,14 +1627,14 @@ function applyTheme(t){
 (function(){let t=null;try{t=localStorage.getItem(THEME_KEY)}catch(e){}applyTheme(t==="light"?"light":"dark")})();
 
 if(!S)S=sample();
-(function(){let seen=null;try{seen=localStorage.getItem(TIP_KEY)}catch(e){}if(IS_IOS&&!STANDALONE&&!seen)document.getElementById("iosTip").hidden=false})();
+(function(){let seen=null;try{seen=localStorage.getItem(TIP_KEY)}catch(e){}if(IS_IOS&&!STANDALONE&&!seen&&!DEMO)document.getElementById("iosTip").hidden=false})();
 // buka dari pintasan ikon (?tab=, ?aksi=kok) atau dari share WhatsApp (?text=)
 (function(){
   const q=new URLSearchParams(location.search);
   const shared=[q.get("title"),q.get("text")].filter(Boolean).join("\n");
   if(shared)pendingImport={names:parseNames(shared)};
   if(q.get("aksi")==="kok")pendingKok=true;
-  if(q.toString())try{history.replaceState(null,"",location.pathname)}catch(e){}
+  if(q.toString())try{history.replaceState(null,"",location.pathname+(DEMO?"?demo":""))}catch(e){}
   const t=q.get("tab")||(pendingKok?"patungan":null);
   render();
   if(t&&TABS.includes(t)&&t!==tab)setTab(t);
